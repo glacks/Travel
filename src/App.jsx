@@ -1,7 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
-const GOOGLE_MAPS_API_KEY =
-  import.meta.env.VITE_GOOGLE_MAPS_API_KEY || 'AIzaSyCHwq7R1h7WPqxr0K6OoOEajdJKL8QKfpY';
+const GOOGLE_MAPS_API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
 
 function loadGoogleMaps(apiKey) {
   if (window.google?.maps) {
@@ -40,10 +39,17 @@ export default function App() {
   const [error, setError] = useState('');
   const [result, setResult] = useState(null);
 
+  const missingApiKey = useMemo(() => !GOOGLE_MAPS_API_KEY, []);
+
   useEffect(() => {
     let mounted = true;
 
     async function initializeMap() {
+      if (missingApiKey) {
+        setError('VITE_GOOGLE_MAPS_API_KEY가 설정되지 않았습니다. .env 파일을 확인해주세요.');
+        return;
+      }
+
       try {
         const google = await loadGoogleMaps(GOOGLE_MAPS_API_KEY);
         if (!mounted || !mapContainerRef.current) {
@@ -72,11 +78,11 @@ export default function App() {
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [missingApiKey]);
 
   const handleSearch = async (event) => {
     event.preventDefault();
-    if (!geocoderRef.current || !mapRef.current || !query.trim()) {
+    if (missingApiKey || !geocoderRef.current || !mapRef.current || !query.trim()) {
       return;
     }
 
@@ -120,9 +126,7 @@ export default function App() {
   return (
     <main className="app">
       <h1>Google API + React 여행 위치 검색</h1>
-      <p>
-        입력한 여행지를 Google Geocoding API로 조회해 지도에 표시합니다.
-      </p>
+      <p>입력한 여행지를 Google Geocoding API로 조회해 지도에 표시합니다.</p>
 
       <form className="search-form" onSubmit={handleSearch}>
         <input
@@ -130,8 +134,9 @@ export default function App() {
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder="예: Busan, Jeju, Tokyo Tower"
+          disabled={missingApiKey}
         />
-        <button type="submit" disabled={loading}>
+        <button type="submit" disabled={loading || missingApiKey}>
           {loading ? '검색 중...' : '검색'}
         </button>
       </form>
@@ -141,9 +146,15 @@ export default function App() {
       {result && (
         <section className="result-card">
           <h2>검색 결과</h2>
-          <p><strong>주소:</strong> {result.formattedAddress}</p>
-          <p><strong>위도:</strong> {result.lat}</p>
-          <p><strong>경도:</strong> {result.lng}</p>
+          <p>
+            <strong>주소:</strong> {result.formattedAddress}
+          </p>
+          <p>
+            <strong>위도:</strong> {result.lat}
+          </p>
+          <p>
+            <strong>경도:</strong> {result.lng}
+          </p>
         </section>
       )}
 
